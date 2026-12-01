@@ -34,7 +34,7 @@ export default function OnlineOfflineToggle() {
     }
   }, [isOnline]);
 
-  const TOGGLE_DISABLED = true;
+  const TOGGLE_DISABLED = false;
 
   const toggleStatus = async () => {
     if (TOGGLE_DISABLED) {
