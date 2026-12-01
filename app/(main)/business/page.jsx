@@ -7,7 +7,7 @@ const Page = () => {
 
   return (
     <div className="flex flex-col p-5 animate-slide-in-left w-[90%] mx-auto">
-      <div className="mb-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+      {/* <div className="mb-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
         <span className="mt-0.5 text-lg leading-none" aria-hidden="true">
           ⚠
         </span>
@@ -19,7 +19,7 @@ const Page = () => {
             patience.
           </p>
         </div>
-      </div>
+      </div> */}
       <div className="flex flex-col lg:flex-row lg:space-x-4 space-y-4 lg:space-y-0">
         <RenderStats />
       </div>
