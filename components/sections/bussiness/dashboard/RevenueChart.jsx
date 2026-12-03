@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import NumberFlow from "@number-flow/react";
 import { toast } from "react-toastify";
 import Tabs from "../../../../components/Tabs/Tabs";
 import axiosClient from "../../../../AxiosClient";
@@ -232,12 +233,8 @@ const RevenueChart = () => {
   }, [activeTab, chartType]);
 
   const displayLabel = chartType === "revenue" ? "Total Revenue" : "Total Orders";
-  const displayValue =
-    chartType === "revenue"
-      ? totalRevenue != null
-        ? totalRevenue.toFixed(2)
-        : "0"
-      : totalOrders ?? "0";
+  const displayNumber =
+    chartType === "revenue" ? Number(totalRevenue) || 0 : Number(totalOrders) || 0;
   const displayUnit = chartType === "revenue" ? "INR ₹" : "";
 
   return (
@@ -283,8 +280,18 @@ const RevenueChart = () => {
           />
         </div>
 
-        <h1 className="my-4 text-[40px] font-semibold leading-[28px] text-primary">
-          {displayValue}
+        <h1 className="my-4 flex items-baseline text-[40px] font-semibold text-primary">
+          <NumberFlow
+            value={displayNumber}
+            locales="en-IN"
+            format={
+              chartType === "revenue"
+                ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                : { maximumFractionDigits: 0 }
+            }
+            className="tabular-nums"
+            style={{ lineHeight: 0.85 }}
+          />
           {displayUnit ? <span className="ml-1 text-base">{displayUnit}</span> : null}
         </h1>
       </div>

@@ -12,6 +12,7 @@ import WithdrawAmountDrawer from "../../../drawers/WithdrawAmountDrawer";
 import Loader from "../../../loader/loader";
 import BeatLoader from "react-spinners/BeatLoader";
 
+import NumberFlow from "@number-flow/react";
 import axiosClient from "../../../../AxiosClient";
 import { fetchBalance } from "../../../../redux/slices/blanceSlice";
 import { formatDateTime } from "../../../../utility/FormatTime";
@@ -328,9 +329,18 @@ const Transactions = () => {
         </div>
 
         {/* Main Balance Amount - Center Focus */}
-        <p className="text-5xl font-semibold text-white z-0 mb-3">
-          ₹{Number(balance).toFixed(2)}
-        </p>
+        <NumberFlow
+          value={Number(balance) || 0}
+          locales="en-IN"
+          format={{
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }}
+          className="text-5xl font-semibold text-white tabular-nums z-0 mb-3"
+          style={{ lineHeight: 0.85 }}
+        />
 
         <button
           onClick={handleWithdraw}
