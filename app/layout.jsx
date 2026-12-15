@@ -5,12 +5,12 @@ import { Toaster } from "sonner";
 import './globals.css';
 import ServiceWorkerRegister from "./sw-register";
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { Poppins } from 'next/font/google';
+import { Bricolage_Grotesque } from 'next/font/google';
 
-const poppins = Poppins({
+const bricolage = Bricolage_Grotesque({
   subsets: ['latin'],
-  weight: ['100', '200', '300', '400', '500', '600', '700', '800', '900'],
-  variable: '--font-poppins',
+  display: 'swap',
+  variable: '--font-sans',
 });
 
 export const metadata = {
@@ -46,12 +46,12 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" translate="no" className={poppins.variable}>
+    <html lang="en" translate="no" className={bricolage.variable}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
         <meta name="google" content="notranslate" />
       </head>
-      <body className={poppins.className}>
+      <body className={bricolage.className}>
         <ServiceWorkerRegister />
         <Toaster richColors position="top-right" visibleToasts={2}/>
         <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>

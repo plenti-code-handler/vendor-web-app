@@ -1,18 +1,19 @@
 "use client";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
-  ChevronDownIcon,
-  ChevronUpIcon,
   MagnifyingGlassIcon,
+  MinusIcon,
   PencilSquareIcon,
   PlusIcon,
+  TicketIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { BoltIcon } from "@heroicons/react/24/solid";
 import axiosClient from "../../../../AxiosClient";
 import { fetchAllBags } from "../../../../redux/slices/bagsSlice";
+import { fetchDineinCoupons } from "../../../../redux/slices/dineinCouponSlice";
 import { ITEM_TYPE_DISPLAY_NAMES } from "../../../../constants/itemTypes";
 import BagSizeTag from "../../../common/BagSizeTag";
 import DietIcon from "../../../common/DietIcon";
@@ -47,11 +48,18 @@ const ServingsField = ({ label, diet, value, onChange, focusClass }) => {
   }, []);
 
   return (
-    <div className="flex min-w-[7.5rem] flex-1  gap-1">
-      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-gray-600">
-        <DietIcon diet={diet} size="sm" />
-      </span>
-      <div className={`relative flex h-9 overflow-hidden rounded-lg border border-gray-300 bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] focus-within:ring-2 ${focusClass}`}>
+    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <DietIcon diet={diet} size="sm" />
+      <div className={`flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-lg border border-gray-300 bg-white focus-within:ring-2 ${focusClass}`}>
+        <button
+          type="button"
+          disabled={!value}
+          onClick={() => bump(-1)}
+          aria-label={`Decrease ${label} servings`}
+          className="flex h-full w-8 shrink-0 items-center justify-center text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:text-gray-300"
+        >
+          <MinusIcon className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
         <input
           ref={inputRef}
           type="text"
@@ -59,29 +67,18 @@ const ServingsField = ({ label, diet, value, onChange, focusClass }) => {
           pattern="[0-9]*"
           value={value || ""}
           onChange={(e) => onChange(parseServings(e.target.value.replace(/\D/g, "")))}
-          placeholder="Qty"
+          placeholder="0"
           aria-label={`${label} servings`}
-          className="h-full w-full bg-transparent px-2.5 pr-8 text-sm font-medium text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400"
+          className="h-full w-full min-w-0 bg-transparent text-center text-sm font-semibold tabular-nums text-gray-900 outline-none placeholder:font-normal placeholder:text-gray-400"
         />
-        <div className="absolute inset-y-0 right-0 flex w-6 flex-col border-l border-gray-200 bg-gray-50">
-          <button
-            type="button"
-            onClick={() => bump(1)}
-            aria-label={`Increase ${label} servings`}
-            className="flex flex-1 items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-          >
-            <ChevronUpIcon className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            disabled={!value}
-            onClick={() => bump(-1)}
-            aria-label={`Decrease ${label} servings`}
-            className="flex flex-1 items-center justify-center border-t border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:text-gray-300"
-          >
-            <ChevronDownIcon className="h-3 w-3" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => bump(1)}
+          aria-label={`Increase ${label} servings`}
+          className="flex h-full w-8 shrink-0 items-center justify-center text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+        >
+          <PlusIcon className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
       </div>
     </div>
   );
@@ -137,7 +134,7 @@ const DurationField = ({ label, value, onChange, minHours = 0 }) => {
   );
 };
 
-const TemplateCard = ({ template, onGoLive, onDelete, goingLive }) => {
+const TemplateCard = ({ template, onGoLive, onDelete, goingLive, activeCoupon }) => {
   const [vegServings, setVegServings] = useState(0);
   const [nonVegServings, setNonVegServings] = useState(0);
   const [windowDuration, setWindowDuration] = useState(template.window_duration || 60);
@@ -216,12 +213,21 @@ const TemplateCard = ({ template, onGoLive, onDelete, goingLive }) => {
               setNonVegServings(0);
             }
           }}
-          className={`shrink-0 w-[100%] rounded-xl px-3.5 py-2 text-xs font-bold transition-all transform active:scale-95 ${
+          className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all transform active:scale-95 ${
             canGoLive
               ? "bg-[#5f22d9] text-white shadow-md shadow-[#5f22d9]/25 hover:bg-[#4A1BB8] hover:shadow-lg hover:shadow-[#5f22d9]/30"
               : "cursor-not-allowed bg-gray-100 text-gray-400"
           }`}
         >
+          {canGoLive && activeCoupon && !goingLive && (
+            <span
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20"
+              title="Dine-in coupon will be attached"
+              aria-label="Active dine-in coupon will be attached"
+            >
+              <TicketIcon className="h-3 w-3" />
+            </span>
+          )}
           {goingLive ? "..." : "Go live"}
         </button>
       </div>
@@ -231,6 +237,11 @@ const TemplateCard = ({ template, onGoLive, onDelete, goingLive }) => {
 
 const ItemTemplates = () => {
   const dispatch = useDispatch();
+  const dineinCoupons = useSelector((state) => state.dineinCoupons.coupons);
+  const activeDineinCoupon = useMemo(
+    () => dineinCoupons.find((coupon) => coupon.is_active) ?? null,
+    [dineinCoupons]
+  );
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -258,10 +269,18 @@ const ItemTemplates = () => {
     return () => clearTimeout(timeout);
   }, [search, fetchTemplates]);
 
+  useEffect(() => {
+    dispatch(fetchDineinCoupons({ skip: 0, limit: 20 }));
+  }, [dispatch]);
+
   const handleGoLive = async (template, payload) => {
     try {
       setListingId(template.id);
-      await axiosClient.post(`/v2/vendor/item/template/${template.id}/list`, payload);
+      const body = { ...payload };
+      if (activeDineinCoupon?.id) {
+        body.dinein_coupon_id = activeDineinCoupon.id;
+      }
+      await axiosClient.post(`/v2/vendor/item/template/${template.id}/list`, body);
       toast.success("Item listed successfully");
       dispatch(fetchAllBags({ active: true }));
       return true;
@@ -341,6 +360,7 @@ const ItemTemplates = () => {
               goingLive={listingId === template.id}
               onGoLive={handleGoLive}
               onDelete={setTemplateToDelete}
+              activeCoupon={activeDineinCoupon}
             />
           ))}
         </div>
