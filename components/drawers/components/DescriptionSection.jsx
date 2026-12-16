@@ -1,36 +1,10 @@
-import React, {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  Combobox,
-  ComboboxButton,
-  ComboboxInput,
-  ComboboxOption,
-  ComboboxOptions,
-} from "@headlessui/react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckIcon, ChevronUpDownIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import InfoIcon from "../../common/InfoIcon";
 
 const MAX_DESCRIPTION_LENGTH = 255;
-const FIELD_MIN_HEIGHT = 30;
-const FIELD_MAX_HEIGHT = 140;
-
-const DescriptionField = forwardRef(function DescriptionField({ type: _type, ...props }, ref) {
-  return <textarea ref={ref} rows={1} {...props} />;
-});
-
-function resizeField(element) {
-  if (!element) return;
-  element.style.height = "auto";
-  const next = Math.min(Math.max(element.scrollHeight, FIELD_MIN_HEIGHT), FIELD_MAX_HEIGHT);
-  element.style.height = `${next}px`;
-}
+const MAX_VISIBLE_OPTIONS = 20;
 
 function HighlightedText({ text, query }) {
   const needle = query.trim();
@@ -55,47 +29,46 @@ const DescriptionSection = ({
   pricingId = "default",
 }) => {
   const allowCustomDescription = pricingId === "default" || pricingId == null;
+  const listId = useId();
+  const rootRef = useRef(null);
   const inputRef = useRef(null);
+  const frameRef = useRef(0);
   const dirtyRef = useRef(false);
   const queryRef = useRef("");
-  const [query, setQuery] = useState("");
+  const composingRef = useRef(false);
+  const descriptionRef = useRef(description || "");
+  const descriptionsRef = useRef([]);
+  const allowCustomRef = useRef(allowCustomDescription);
+  const [liveQuery, setLiveQuery] = useState("");
   const [drafting, setDrafting] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const descriptions = useMemo(
     () => (Array.isArray(availableDescriptions) ? availableDescriptions : []),
     [availableDescriptions]
   );
-
-  const descriptionsRef = useRef(descriptions);
-  const descriptionRef = useRef(description);
-  const allowCustomRef = useRef(allowCustomDescription);
   descriptionsRef.current = descriptions;
   descriptionRef.current = description || "";
   allowCustomRef.current = allowCustomDescription;
 
-  const trimmedQuery = query.trim();
+  useEffect(() => {
+    if (dirtyRef.current || !inputRef.current) return;
+    const next = description || "";
+    if (inputRef.current.value !== next) inputRef.current.value = next;
+  }, [description]);
 
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  const trimmedQuery = liveQuery.trim();
   const filtered = useMemo(() => {
-    if (!drafting) return descriptions;
-    const needle = trimmedQuery.toLowerCase();
-    if (!needle) return descriptions;
-    return descriptions
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => item.toLowerCase().includes(needle))
-      .sort((a, b) => {
-        const rank = (item) => {
-          const hay = item.toLowerCase();
-          if (hay === needle) return 0;
-          if (hay.startsWith(needle)) return 1;
-          return 2;
-        };
-        const diff = rank(a.item) - rank(b.item);
-        return diff === 0 ? a.index - b.index : diff;
-      })
-      .map(({ item }) => item);
+    const needle = drafting ? trimmedQuery.toLowerCase() : "";
+    const source = needle
+      ? descriptions.filter((item) => item.toLowerCase().includes(needle))
+      : descriptions;
+    return source.slice(0, MAX_VISIBLE_OPTIONS);
   }, [descriptions, drafting, trimmedQuery]);
 
-  const exactMatch = descriptions.find(
+  const exactMatch = descriptions.some(
     (item) => item.toLowerCase() === trimmedQuery.toLowerCase()
   );
   const canCreate =
@@ -105,29 +78,39 @@ const DescriptionSection = ({
     trimmedQuery.length <= MAX_DESCRIPTION_LENGTH &&
     !exactMatch;
 
-  const displayValue = useCallback((item) => item ?? "", []);
+  const publishQuery = () => {
+    setLiveQuery(queryRef.current);
+    setDrafting(true);
+    setOpen(true);
+  };
 
-  useEffect(() => {
-    resizeField(inputRef.current);
-  }, [description, query, drafting]);
+  const scheduleQuery = (next) => {
+    queryRef.current = next;
+    dirtyRef.current = true;
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      publishQuery();
+    });
+  };
 
-  const commitQuery = () => {
-    if (!dirtyRef.current) return;
-    const next = queryRef.current.trim().slice(0, MAX_DESCRIPTION_LENGTH);
+  const writeInput = (text) => {
+    if (inputRef.current) inputRef.current.value = text;
+  };
+
+  const commit = (raw) => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    const next = String(raw ?? "").trim().slice(0, MAX_DESCRIPTION_LENGTH);
     dirtyRef.current = false;
     queryRef.current = "";
-    setQuery("");
+    setLiveQuery("");
     setDrafting(false);
-
-    const show = (text) => {
-      if (!inputRef.current || inputRef.current.value === text) return;
-      inputRef.current.value = text;
-      resizeField(inputRef.current);
-    };
+    setOpen(false);
 
     if (!next) {
+      writeInput("");
       setDescription("");
-      show("");
       return;
     }
 
@@ -135,63 +118,69 @@ const DescriptionSection = ({
       (item) => item.toLowerCase() === next.toLowerCase()
     );
     if (match) {
+      writeInput(match);
       setDescription(match);
-      show(match);
       return;
     }
     if (allowCustomRef.current) {
+      writeInput(next);
       setDescription(next);
-      show(next);
       return;
     }
-
-    show(descriptionRef.current);
+    writeInput(descriptionRef.current);
   };
 
-  const handleInputChange = (event) => {
-    const next = event.target.value.slice(0, MAX_DESCRIPTION_LENGTH);
-    if (next !== event.target.value) {
-      event.target.value = next;
-    }
-    queryRef.current = next;
-    dirtyRef.current = true;
-    setQuery(next);
-    setDrafting(true);
-  };
-
-  const handleChange = (value) => {
-    if (typeof value !== "string") return;
+  const selectDescription = (text) => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
     dirtyRef.current = false;
     queryRef.current = "";
-    setQuery("");
+    setLiveQuery("");
     setDrafting(false);
-    setDescription(value.trim().slice(0, MAX_DESCRIPTION_LENGTH));
+    setOpen(false);
+    writeInput(text);
+    setDescription(text);
+  };
+
+  const handleBlur = (event) => {
+    if (composingRef.current) return;
+    const nextFocus = event.relatedTarget;
+    if (nextFocus && rootRef.current?.contains(nextFocus)) return;
+
+    window.setTimeout(() => {
+      if (!rootRef.current?.isConnected) return;
+      if (rootRef.current.contains(document.activeElement)) return;
+      setOpen(false);
+      if (!dirtyRef.current) return;
+      commit(queryRef.current);
+    }, 150);
   };
 
   const clearDescription = () => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
     dirtyRef.current = false;
     queryRef.current = "";
-    setQuery("");
+    setLiveQuery("");
     setDrafting(false);
+    writeInput("");
     setDescription("");
-    if (inputRef.current) {
-      inputRef.current.value = "";
-      resizeField(inputRef.current);
-      inputRef.current.focus();
-    }
+    setOpen(true);
+    inputRef.current?.focus();
   };
 
-  const shownLength = (drafting ? query : description || "").length;
+  const shownValue = drafting ? liveQuery : description || "";
+  const shownLength = shownValue.length;
   const counterTone =
     shownLength >= MAX_DESCRIPTION_LENGTH
       ? "text-red-600"
       : shownLength >= MAX_DESCRIPTION_LENGTH - 25
         ? "text-amber-600"
         : "text-gray-400";
-
-  const hasText = Boolean((drafting ? query : description || "").length);
+  const hasText = shownLength > 0;
   const usingSavedDescription =
     Boolean(description) &&
+    !drafting &&
     descriptions.some((item) => item.toLowerCase() === description.trim().toLowerCase());
 
   if (descriptions.length === 0 && !allowCustomDescription) {
@@ -219,95 +208,141 @@ const DescriptionSection = ({
         : "New description kept for this item."
       : "Search the list, or type a new one. Tapping outside keeps what you typed.";
 
+  const showList = open && (canCreate || filtered.length > 0 || descriptions.length === 0);
+
   return (
-    <div className="mb-8">
+    <div className="mb-8" ref={rootRef} onBlur={handleBlur}>
       <div className="mb-4 flex items-center gap-2">
         <h3 className="text-lg font-semibold text-gray-900">Item Description</h3>
         <InfoIcon content="Describe your item to attract customers" />
       </div>
 
-      <Combobox
-        value={description || null}
-        onChange={handleChange}
-        onClose={commitQuery}
-      >
-        <div className="rounded-xl shadow-sm transition focus-within:ring-2 focus-within:ring-primary/20">
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-primary">
-          <div className="relative">
-            <MagnifyingGlassIcon
-              className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-gray-400"
-              aria-hidden="true"
-            />
-            <ComboboxInput
-              ref={inputRef}
-              as={DescriptionField}
-              displayValue={displayValue}
-              defaultValue={description || ""}
-              onChange={handleInputChange}
-              onBlur={commitQuery}
-              aria-label="Item description"
-              placeholder={
-                allowCustomDescription
-                  ? "Search or type a new description"
-                  : "Search descriptions"
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+        <div className="relative">
+          <MagnifyingGlassIcon
+            className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-gray-400"
+            aria-hidden="true"
+          />
+          <textarea
+            ref={inputRef}
+            defaultValue={description || ""}
+            onChange={(event) => scheduleQuery(event.target.value)}
+            onFocus={() => setOpen(true)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={(event) => {
+              composingRef.current = false;
+              scheduleQuery(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (composingRef.current) return;
+                commit(event.currentTarget.value);
+              } else if (event.key === "Escape") {
+                setOpen(false);
               }
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint={allowCustomDescription ? "done" : "search"}
-              className={`block min-h-12 w-full resize-none bg-transparent py-3 pl-10 text-base leading-6 text-gray-900 placeholder:text-gray-400 focus:outline-none ${
-                hasText ? "pr-24" : "pr-14"
+            }}
+            rows={2}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            enterKeyHint={allowCustomDescription ? "done" : "search"}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-label="Item description"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            placeholder={
+              allowCustomDescription
+                ? "Search or type a new description"
+                : "Search descriptions"
+            }
+            className={`block max-h-36 min-h-12 w-full resize-none overflow-y-auto bg-transparent py-3 pl-10 text-[16px] leading-6 text-gray-900 outline-none placeholder:text-gray-400 ${
+              hasText ? "pr-24" : "pr-14"
+            }`}
+          />
+          <div className="absolute bottom-1 right-1 top-1 flex items-start">
+            {hasText && (
+              <button
+                type="button"
+                aria-label="Clear description"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  clearDescription();
+                }}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Show descriptions"
+              aria-expanded={open}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                setOpen((current) => !current);
+              }}
+              className={`flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 ${
+                open ? "text-primary" : ""
               }`}
-            />
-            <div className="absolute bottom-1 right-1 top-1 flex items-start">
-              {hasText && (
+            >
+              <ChevronUpDownIcon className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {showList && (
+          <ul
+            id={listId}
+            role="listbox"
+            className="max-h-40 overflow-y-auto overscroll-contain border-t border-gray-100 py-1"
+          >
+            {canCreate && (
+              <li>
                 <button
                   type="button"
-                  aria-label="Clear description"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={clearDescription}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    selectDescription(trimmedQuery);
+                  }}
+                  className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-primary/10"
                 >
-                  <XMarkIcon className="h-5 w-5" />
+                  <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                    <PlusIcon className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-primary">
+                      Add description
+                    </span>
+                    <span className="mt-0.5 block break-words text-sm leading-5 text-gray-900">
+                      “{trimmedQuery}”
+                    </span>
+                  </span>
                 </button>
-              )}
-              <ComboboxButton
-                aria-label="Show descriptions"
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 data-[open]:text-primary"
-              >
-                <ChevronUpDownIcon className="h-5 w-5" />
-              </ComboboxButton>
-            </div>
-          </div>
-
-          <ComboboxOptions className="max-h-60 overflow-y-auto overscroll-contain border-t border-gray-100 py-1">
-            {canCreate && (
-              <ComboboxOption
-                value={trimmedQuery}
-                className="flex cursor-pointer items-start gap-3 px-3 py-2.5 data-[focus]:bg-primary/10"
-              >
-                <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary text-white">
-                  <PlusIcon className="h-3 w-3" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-primary">
-                    Add description
-                  </span>
-                  <span className="mt-0.5 block break-words text-sm leading-5 text-gray-900">
-                    “{trimmedQuery}”
-                  </span>
-                </span>
-              </ComboboxOption>
+              </li>
             )}
 
-            {filtered.map((item, index) => (
-              <ComboboxOption
-                key={`${item}-${index}`}
-                value={item}
-                className="flex cursor-pointer items-start gap-3 px-3 py-2.5 text-gray-700 data-[focus]:bg-primary/10 data-[selected]:text-gray-900"
-              >
-                {({ selected }) => (
-                  <>
+            {filtered.map((item, index) => {
+              const selected =
+                !drafting &&
+                Boolean(description) &&
+                item.toLowerCase() === description.trim().toLowerCase();
+              return (
+                <li key={`${item}-${index}`}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      selectDescription(item);
+                    }}
+                    className="flex w-full items-start gap-3 px-3 py-2.5 text-left text-gray-700 hover:bg-primary/10"
+                  >
                     <span className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center">
                       {selected ? (
                         <CheckIcon className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -316,24 +351,23 @@ const DescriptionSection = ({
                       )}
                     </span>
                     <span className="min-w-0 flex-1 break-words text-base leading-6">
-                      <HighlightedText text={item} query={drafting ? query : ""} />
+                      <HighlightedText text={item} query={drafting ? liveQuery : ""} />
                     </span>
-                  </>
-                )}
-              </ComboboxOption>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
 
             {filtered.length === 0 && !canCreate && (
-              <p className="px-4 py-6 text-center text-sm text-gray-500">
+              <li className="px-4 py-6 text-center text-sm text-gray-500">
                 {descriptions.length === 0
                   ? "No saved descriptions yet. Type one above, then tap outside to keep it."
                   : "No matching descriptions"}
-              </p>
+              </li>
             )}
-          </ComboboxOptions>
-          </div>
-        </div>
-      </Combobox>
+          </ul>
+        )}
+      </div>
 
       <div className="mt-2 flex items-start justify-between gap-3 px-0.5">
         <p className="text-xs leading-5 text-gray-500">{helper}</p>
