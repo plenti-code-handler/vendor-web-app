@@ -32,7 +32,6 @@ export function isUnixInstantWithinOpeningWindow(
   closeHhMm,
   timeZone = STORE_HOURS_TIMEZONE
 ) {
-    console.log(unixTs)   
     const close = String(closeHhMm ?? "").trim();
     if (!close) return true;
 
@@ -53,7 +52,6 @@ export function isUnixInstantWithinOpeningWindow(
         ).padStart(2, "0")}`;
       }
     })();
-    console.log(targetHhMm, openHhMm, closeHhMm)
     const [t, s, e] = [targetHhMm, openHhMm, close].map(toMinutes);
 
     if (![t, s, e].every(Number.isFinite)) return true;
