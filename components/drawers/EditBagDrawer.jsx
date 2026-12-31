@@ -7,6 +7,7 @@ import axiosClient from "../../AxiosClient";
 import { toast } from "sonner";
 import { setOpenDrawer } from "../../redux/slices/editBagSlice";
 import { fetchAllBags } from "../../redux/slices/bagsSlice";
+import { fetchCatalogue } from "../../redux/slices/catalogueSlice";
 import InfoIcon from '../common/InfoIcon';
 import { selectVendorData } from '../../redux/slices/vendorSlice';
 import {
@@ -45,12 +46,15 @@ const EditBagDrawer = () => {
   const open = useSelector((state) => state.editBag.drawerOpen);
   const pricing = useSelector((state) => state.catalogue.pricing);
   const vendorData = useSelector(selectVendorData);
-  const availableDescriptions = vendorData?.item_descriptions || [];
 
   const descriptionsForDropdown = useMemo(
-    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing, availableDescriptions),
-    [selectedPricingId, selectedBag, pricing, availableDescriptions]
+    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing),
+    [selectedPricingId, selectedBag, pricing]
   );
+
+  useEffect(() => {
+    if (open) dispatch(fetchCatalogue());
+  }, [dispatch, open]);
 
   // Calculate end times from durations
   const windowEndTime = new Date(windowStartTime.getTime() + windowDuration * 60000);
@@ -160,6 +164,7 @@ const EditBagDrawer = () => {
           setShowHoursWarning(false);
           dispatch(setOpenDrawer(false));
           dispatch(fetchAllBags({ active: true }));
+          dispatch(fetchCatalogue());
         }
       }
 

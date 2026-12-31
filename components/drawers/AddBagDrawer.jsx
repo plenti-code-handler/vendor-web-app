@@ -112,7 +112,6 @@ const AddBagDrawer = () => {
   // Get vendor data and catalogue from Redux
   const vendorData = useSelector(selectVendorData);
   const pricing = useSelector((state) => state.catalogue.pricing);
-  const availableDescriptions = vendorData?.item_descriptions || [];
 
   // Calculate end times
   const windowEndTime = new Date(windowStartTime.getTime() + windowDuration * 60000);
@@ -125,8 +124,8 @@ const AddBagDrawer = () => {
   const availableCategories = getAvailableCategories(pricing);
 
   const descriptionsForDropdown = useMemo(
-    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing, availableDescriptions),
-    [selectedPricingId, selectedBag, pricing, availableDescriptions]
+    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing),
+    [selectedPricingId, selectedBag, pricing]
   );
 
   // Fetch catalogue and dine-in coupons when drawer opens
@@ -232,6 +231,7 @@ const AddBagDrawer = () => {
         setShowHoursWarning(false);
         dispatch(setOpenDrawer(false));
         dispatch(fetchAllBags({ active: true }));
+        dispatch(fetchCatalogue());
       }
     } catch (error) {
       const errorDetail = error?.response?.data?.detail;
