@@ -114,17 +114,15 @@ export const getResetFormValues = () => ({
 });
 
 /**
- * Get descriptions list for the description dropdown.
- * Default pricing → vendor's availableDescriptions; else → pricing entry's descriptions, or fallback to availableDescriptions.
+ * Get descriptions list for the description dropdown from the matching catalogue item.
  */
-export const getDescriptionsForDropdown = (selectedPricingId, selectedBag, pricing, availableDescriptions) => {
-  if (selectedPricingId === 'default' || !selectedBag) return availableDescriptions ?? [];
+export const getDescriptionsForDropdown = (selectedPricingId, selectedBag, pricing) => {
+  if (!selectedBag) return [];
+  const pricingId = selectedPricingId || "default";
   const entry = (pricing ?? []).find(
-    (e) => String(e.item_type) === String(selectedBag) && String(e.id ?? 'default') === String(selectedPricingId)
+    (e) => String(e.item_type) === String(selectedBag) && String(e.id ?? "default") === String(pricingId)
   );
-  const list = entry?.descriptions;
-  if (Array.isArray(list) && list.length > 0) return list;
-  return availableDescriptions ?? [];
+  return Array.isArray(entry?.descriptions) ? entry.descriptions : [];
 };
 
 export const PICKUP_OUTSIDE_HOURS_MESSAGE =

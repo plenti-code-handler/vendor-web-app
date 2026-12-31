@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import axiosClient from "../../AxiosClient";
 import { fetchCatalogue } from "../../redux/slices/catalogueSlice";
-import { selectVendorData } from "../../redux/slices/vendorSlice";
 import { getAvailableCategories, getDescriptionsForDropdown } from "../../utility/bagDrawerUtils";
 import { useBackToClose } from "../../hooks/useBackToCloseModal";
 import ItemTypeFilter from "../dropdowns/ItemTypeFilter";
@@ -26,9 +25,7 @@ const CreateTemplateDrawer = ({ open, onClose, onCreated }) => {
   const [bestBeforeDuration, setBestBeforeDuration] = useState(60);
   const [loading, setLoading] = useState(false);
 
-  const vendorData = useSelector(selectVendorData);
   const pricing = useSelector((state) => state.catalogue.pricing);
-  const availableDescriptions = vendorData?.item_descriptions || [];
   const availableCategories = getAvailableCategories(pricing);
   const dummyStart = useMemo(() => new Date(), []);
   const dummyEnd = useMemo(
@@ -41,8 +38,8 @@ const CreateTemplateDrawer = ({ open, onClose, onCreated }) => {
   );
 
   const descriptionsForDropdown = useMemo(
-    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing, availableDescriptions),
-    [selectedPricingId, selectedBag, pricing, availableDescriptions]
+    () => getDescriptionsForDropdown(selectedPricingId, selectedBag, pricing),
+    [selectedPricingId, selectedBag, pricing]
   );
 
   useEffect(() => {
@@ -101,6 +98,7 @@ const CreateTemplateDrawer = ({ open, onClose, onCreated }) => {
         allergens: selectedAllergens || [],
       });
       toast.success("Template created successfully");
+      dispatch(fetchCatalogue());
       resetForm();
       handleClose();
       onCreated?.();
